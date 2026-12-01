@@ -4,6 +4,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CoverageIQ</title>
+<!--
+  ==========================================================================
+  CoverageIQ frontend — the ENTIRE UI lives in this one static file
+  (no build step, no framework). Layout of the file, top to bottom:
+
+    head     libraries      three.js + GSAP (CDN; the cube logo/animations),
+                            pdf.js (vendored in /vendor/pdfjs, same-origin),
+                            Google Fonts
+    style    design tokens (:root) then component CSS
+    body     markup         #splashScreen, #appShell (top navbar, #workspaceScroll,
+                            #pdfSidebar, #loaderOverlay)
+    script   the application; see the "SCRIPT MAP" comment at the start of the
+                            main script below
+
+  WHAT IT DOES: it is a PASSIVE results viewer. It polls the server's
+  /api/submissions endpoints every ~3 s, shows the RULE-000 coverage snapshot
+  and the per-rule findings the Copilot agent wrote into the OneDrive-synced
+  output folder, and renders the source PDF with the cited evidence
+  highlighted. It never uploads or writes anything.
+  See docs/FUNCTIONAL_OVERVIEW.md, docs/ARCHITECTURE.md and docs/CODE_REFERENCE.md.
+
+  KNOWN FRAGILITY: three.js and GSAP are still loaded from cdnjs. If that host
+  is unreachable the main script throws "THREE is not defined" at start-up and
+  the Enter button does nothing (docs/KNOWN_LIMITATIONS.md).
+  ==========================================================================
+-->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
 <script type="module">
@@ -555,10 +581,61 @@
 
 <script>
 /* ============================================================
+   SCRIPT MAP (in file order) — one classic script, global state, no modules.
+
+   1. CUBE ENGINE        createCubeEngine(canvas): Three.js 3x3x3 cube logo +
+                         GSAP timelines. Used by the splash and the loader.
+   2. SPLASH             "Enter CoverageIQ" -> initDashboard() + boot animation.
+   3. DATA LAYER         constants (POLL_INTERVAL_MS, MODULES, status maps),
+                         the global state variables, fetchSubmissions/fetchDetail.
+   4. EVIDENCE PARSING   extractPageInfo & friends: split "(Page n, detail)" off
+                         every evidence quote.
+   5. EVIDENCE SECTIONS  collectSections(): de-duplicate quotes into shared
+                         "sections" (one per real PDF passage, many rules each).
+   6. PDF PANE           buildPdfPane() decides what the pane shows; the
+                         pdfPane... guard variables and pdfRenderToken stop the 3 s poll
+                         from restarting renders. renderRealPdfPane() uses pdf.js +
+                         fuzzy word matching to draw highlight boxes.
+   7. LINKED SELECTION   selectRule (rule -> PDF) and selectSection (PDF -> rule).
+   8. DOC SWITCHER       renderDocMenu(): the submissions dropdown + status tags.
+   9. WORKSPACE          renderWorkspace(): coverage cards + 4-column rule deck.
+                         THE single render function; everything else updates
+                         state and calls it.
+  10. SELECTION/POLLING  selectFile (switch w/ loader), poll (every 3 s),
+                         initDashboard (first load).
+  11. PDF CHROME         zoom (CSS-only) and drag-to-resize of the pane.
+
+   DATA FLOW:  poll() -> fetchSubmissions() -> submissions[]
+               (analysis present) -> fetchDetail(prefix) -> detailCache[prefix]
+               -> renderWorkspace() -> buildCoverageCardHtml / buildColumnHtml
+               -> buildPdfPane() -> renderRealPdfPane()
+
+   CONTRACT THIS FILE RELIES ON (docs/DATA_CONTRACTS.md): detail = { coverage[],
+   flags[] } from the server; coverage[0..3] are positionally DO, EPLI, FI, CR;
+   a flag is placed in a column by its ID prefix ("DO-", "EPLI-", "FI-", "CR-").
+   ============================================================ */
+
+/* ============================================================
    CUBE ENGINE — restored exactly from the classic UI. Shared factory
    used by both the splash screen and the inter-page loader, so they
    always render at identical size and behave identically on resize.
    ============================================================ */
+/**
+ * Builds the 3x3x3 cube logo on `canvas` (Three.js scene + camera + render
+ * loop) and returns the animation controls. One engine per canvas: the splash
+ * screen and the inter-submission loader each create their own, so both render
+ * identically and resize with their parent element.
+ *
+ * Returned API (GSAP-driven):
+ *   setStaticAssembled()          cube at rest, fully visible (splash idle)
+ *   shrinkAway(seconds)           -> Promise; scales the whole logo to nothing
+ *   playForward(onDone)           one-time boot animation (populate, spin, explode)
+ *   playReverseCompressed(dataPromise, onReady)
+ *                                 loader: cubes converge, wave-idle while
+ *                                 `dataPromise` is unresolved, then dissolve and
+ *                                 call onReady() — ~2 s when data is already there
+ * @param {HTMLCanvasElement} canvas  its parentElement defines the render size
+ */
 function createCubeEngine(canvas){
   const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -790,8 +867,15 @@ document.getElementById('enterBtn').addEventListener('click', async () => {
    DATA LAYER — unchanged from the classic UI: real /api/submissions
    and /api/submissions/:prefix endpoints, same pairing/pending rules.
    ============================================================ */
+// How often poll() asks the server for changes. Independent of server/config.js's
+// POLL_INTERVAL_MS, which the server does not use — change both together.
 const POLL_INTERVAL_MS = 3000;
 
+// The four coverage modules, in the FIXED order RULE-000 must emit them.
+// `coverage[i]` from the server is mapped to MODULES[i] by position, and a rule
+// card is placed in the column whose `code` + '-' prefixes the rule's ID
+// (DO-001 -> DO, EPLI-003 -> EPLI). `fallbackTitle` is used when the server
+// sent no name for that slot.
 const MODULES = [
   { code: 'DO', fallbackTitle: 'Private Company D&O' },
   { code: 'EPLI', fallbackTitle: 'Employment Practices Liability' },
@@ -874,11 +958,19 @@ const loaderOverlay = document.getElementById('loaderOverlay');
 const loaderFname = document.getElementById('loaderFname');
 const loaderEngine = createCubeEngine(document.getElementById('cubeStageCanvas'));
 
+/** Refreshes the global `submissions` list: [{ prefix, filename, input, output }], latest first. */
 async function fetchSubmissions(){
   const res = await fetch('/api/submissions');
   submissions = await res.json();
 }
 
+/**
+ * Returns { coverage, flags } for a submission, fetching it at most ONCE per
+ * prefix (cached in `detailCache`). Only call this when the submission's
+ * analysis exists, otherwise an empty 'pending' result would be cached.
+ * Known limitation: the cache is never invalidated, so an analysis file that
+ * is overwritten in place is not re-read until the page is reloaded.
+ */
 async function fetchDetail(prefix){
   if (detailCache[prefix]) return detailCache[prefix];
   const res = await fetch(`/api/submissions/${prefix}`);
@@ -926,6 +1018,16 @@ function normalizeQuoteText(text){ return text.trim().toLowerCase().replace(/\s+
    directions of the linked selection: selecting a rule highlights all
    its sections; selecting a section filters the deck to its rule(s).
    ============================================================ */
+/**
+ * Turns every evidence quote (RULE-000 coverage evidence + every rule's
+ * evidence) into PDF "sections". Quotes with the same page and normalized text
+ * are merged, so a passage cited by several rules is one section that lists
+ * all of them in `rules`. Returns:
+ *   sections: [{ id:'sec-N', page, matchPage, detail, text, rules:[{key,label}] }]
+ *   sectionIdBySourceKey: { 'flag3-0': 'sec-2', 'cov0-1': 'sec-0', ... }
+ * `key` is 'flag<index>' (null for coverage evidence). This one model powers
+ * both selection directions (selectRule / selectSection).
+ */
 function collectSections(detail){
   const raw = [];
   (detail.coverage || []).forEach((c, i) => {
@@ -974,6 +1076,17 @@ function jumpEvidenceButton(sectionId, page){
   return `<button class="btn-doc-link" onclick="event.stopPropagation(); selectSection('${sectionId}')">Jump to Page ${page} →</button>`;
 }
 
+/**
+ * Decides what the right-hand PDF pane shows for the current submission:
+ *   none selected -> placeholder | no input PDF -> "Source PDF unavailable" |
+ *   PDF but no analysis -> browser-native <iframe> of /api/submissions/:p/pdf |
+ *   analysis with no evidence -> "No evidence yet" |
+ *   otherwise -> pdf.js render with highlights (renderRealPdfPane), guarded by
+ *   pdfPaneRenderedPrefix / pdfPaneLoadingPrefix / pdfPaneErroredPrefix so the
+ *   3 s poll never restarts a finished, in-flight or failed render, plus a 20 s
+ *   overall timeout that ends in a sticky error with a Retry button.
+ * Called from every renderWorkspace().
+ */
 function buildPdfPane(current, detail){
   pdfZoomControls.style.display = 'none'; // re-shown only once real PDF pages actually render below
 
@@ -1628,6 +1741,15 @@ function applyFilterAndSearch(){
   });
 }
 
+/**
+ * THE render function. Rebuilds #workspaceScroll from module-level state
+ * (selected submission, expandedModules, activeFilter, searchQuery, selection),
+ * then calls buildPdfPane(). Runs on every poll tick and every interaction, so
+ * it first captures and then restores the search box focus/caret and which
+ * coverage <details> drawers were open. Handles the four workspace states:
+ * Waiting (nothing on disk), Analysis pending (PDF only), Ready, and — via
+ * buildPdfPane — Source PDF unavailable (analysis only).
+ */
 function renderWorkspace(){
   // renderWorkspace rebuilds the whole panel — including the search input —
   // on every poll tick (every 3s), not just on explicit user actions. Without
@@ -1743,6 +1865,11 @@ function renderWorkspace(){
   buildPdfPane(current, detail);
 }
 
+/**
+ * Column/coverage-card header click: expand that module's column alone, or
+ * collapse it if it is already the only expanded one. Clears any rule/passage
+ * selection and section filter.
+ */
 function toggleModule(code){
   const isOnlyExpanded = expandedModules && expandedModules.size === 1 && expandedModules.has(code);
   expandedModules = isOnlyExpanded ? new Set() : new Set([code]);
@@ -1765,6 +1892,11 @@ resetDeckBtn.addEventListener('click', () => {
 
 /* ---------- selection / polling ---------- */
 
+/**
+ * Switches the selected submission: plays the cube loader while fetching the
+ * analysis (if any), resets expansion/filter/search/selection, then re-renders.
+ * Ignored while a switch is already running or the prefix is already selected.
+ */
 async function selectFile(prefix){
   if (prefix === selectedPrefix || isSwitching) return;
   docMenu.classList.remove('show');
@@ -1865,6 +1997,10 @@ window.addEventListener('mouseup', () => {
   pdfSidebar.classList.remove('resizing');
 });
 
+/**
+ * First load (after "Enter"): fetch the list, select the latest submission
+ * (prefetching its analysis if present), render, and start the 3 s poll loop.
+ */
 async function initDashboard(){
   await fetchSubmissions();
   const viewable = viewableSubmissions();

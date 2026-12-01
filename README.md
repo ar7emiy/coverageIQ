@@ -1,5 +1,9 @@
 # CoverageIQ — running the app
 
+> **Documentation:** the full architecture, functional overview, agent/skills
+> guide, data contracts, code reference and known limitations are in
+> [`docs/`](docs/README.md). This README focuses on running the app.
+
 This is the working implementation of the UI described in
 [CoverageIQ-UI-README.md](CoverageIQ-UI-README.md) and prototyped in
 `coverageiq-mockup-v4.html`. Two interchangeable backends, same behavior,
@@ -24,7 +28,9 @@ Standard library only — no `pip install` needed either.
 [server-python/](server-python/) is a line-for-line port of `server/`
 (same `config.py`/`file_scanner.py`/`parse_analysis.py`/`server.py` split,
 same swappable-folder-path pattern in `config.py`) verified to return
-byte-identical JSON to the Node version against the same test data.
+the same JSON as the Node version against the same test data (identical once
+decoded; Python escapes non-ASCII characters such as `—` as `\uXXXX`, so the
+raw bytes differ slightly).
 
 ## Either way
 
@@ -166,19 +172,21 @@ reference only — neither is used anymore:
 
 ## What's not wired up yet
 
-- **PDF pane** stays a static placeholder (per the mockup/README — real
-  rendering is blocked on the M365 login/OCR work, explicitly Phase 2).
+- **PDF pane**: now renders the real PDF with pdf.js (vendored in
+  `public/vendor/pdfjs/`) and highlights each cited passage; the earlier
+  "static placeholder" note no longer applies. Remaining gap: scanned /
+  image-only PDFs have no text layer, so they only get page-level navigation
+  (no pinpoint highlight) until OCR is added — Phase 2.
 - **File-watcher vs. polling**: polling was chosen as the simpler POC build
   (README section 9 leaves this open); the interval lives in
-  `server/config.js`.
-- **TODO — evidence highlighting in the PDF pane**: clicking a flag should
-  jump to and highlight the exact source text in the rendered PDF (and
-  ideally the reverse). Needs real PDF.js rendering (currently missing
-  entirely) plus, per page, a fuzzy/normalized text search matching each
-  Evidence quote against PDF.js's text-layer coordinates to get a
-  highlightable bounding box — exact-string matching won't hold up since
-  LLM-transcribed quotes drift slightly from source (smart quotes,
-  collapsed whitespace, line-break hyphenation). Scanned/image-only PDFs
-  are the open risk: no text layer to search without OCR first. Suggested
-  first step: prototype against the two hardcoded sample PDFs/evidence
-  before generalizing to arbitrary submissions.
+  `server/config.js` / `server-python/config.py` and, separately, in
+  `public/index.html` (`POLL_INTERVAL_MS`) — the server value is not used by
+  the client.
+- **Evidence highlighting** (formerly a TODO): implemented. Each Evidence quote
+  is fuzzy-matched (normalized word overlap, threshold 0.55) against the
+  PDF.js text layer of its cited page, and clicking works in both directions
+  (rule card ⇄ PDF passage). Because LLM-transcribed quotes drift from the
+  source text, exact-string matching is deliberately not used.
+- Other rough edges and suggested hardening (CDN-hosted three.js/GSAP, no
+  auth, no automated tests, …) are collected in
+  [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
