@@ -1,3 +1,23 @@
+// ============================================================================
+// server.js — HTTP server for the CoverageIQ viewer (Node, stdlib only).
+//
+// This is the only process in the viewer. It is stateless and read-only: it
+// looks at INPUT_DIR / OUTPUT_DIR (OneDrive-synced folders the Copilot agent
+// writes into), pairs files via fileScanner, turns an analysis .md into JSON
+// via parseAnalysis, and hosts the static frontend in ../public. The browser
+// polls these routes (every ~3 s); there is no push channel, database, or auth.
+//
+// ROUTES (all GET)
+//   /api/submissions            -> [{ prefix, filename, input, output }], latest first
+//   /api/submissions/:prefix    -> { prefix, filename, coverage[], flags[] }
+//                                  404 {error} only when the prefix is unknown;
+//                                  PDF-only submission => 200 with empty arrays
+//   /api/submissions/:prefix/pdf-> raw application/pdf (404 if no input PDF)
+//   /*                          -> static file from ../public ("/" = index.html)
+//
+// server-python/server.py is a line-for-line port of this file; keep them in
+// step. Full contracts: docs/DATA_CONTRACTS.md. Architecture: docs/ARCHITECTURE.md.
+// ============================================================================
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -8,11 +28,19 @@ const { parseAnalysisMarkdown } = require('./parseAnalysis');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 
+/** Writes `data` as a JSON response with the given HTTP status. */
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
 }
 
+/**
+ * Serves a file from PUBLIC_DIR. `/` maps to `/index.html`; the leading `../`
+ * segments are stripped as a basic traversal guard. NOTE: uses the raw
+ * `req.url`, so a query string (e.g. `/?v=1`) makes the lookup miss and 404 —
+ * the Python port parses the path first and does not have this quirk.
+ * Content-Type comes from MIME, else application/octet-stream.
+ */
 function serveStatic(req, res) {
   const reqPath = req.url === '/' ? '/index.html' : req.url;
   const safePath = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');

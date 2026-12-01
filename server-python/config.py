@@ -1,4 +1,15 @@
 # Python port of server/config.js — same behavior, same swap pattern.
+#
+# ROLE: INPUT_DIR / OUTPUT_DIR are the integration point between the two
+# halves of CoverageIQ. The Copilot agent writes `{prefix}_{name}_analysis.md`
+# into a OneDrive folder via the OneDrive MCP write procedure; the OneDrive
+# sync client mirrors it to local disk; this server only reads those LOCAL
+# folders (it never calls OneDrive or the agent). See docs/ARCHITECTURE.md.
+#
+# Exports: INPUT_DIR (source PDFs), OUTPUT_DIR (analysis .md files),
+# POLL_INTERVAL_MS (NOT read by the server — public/index.html has its own
+# copy; keep them in step by hand), PORT (default 5175).
+# Env overrides: COVERAGEIQ_INPUT_DIR, COVERAGEIQ_OUTPUT_DIR, PORT.
 # Switch INPUT_DIR / OUTPUT_DIR to point at the real M365/MCP-hook folders
 # when ready. Override via env vars instead of editing this file if you
 # want to keep the test paths as the default:
