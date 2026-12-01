@@ -55,6 +55,15 @@
 //   }
 // ============================================================================
 
+// ---------------------------------------------------------------------------
+// Status vocabularies. The agent writes UPPER_SNAKE (PASS, NOT_PRESENT,
+// MANUAL_REVIEW); keys are matched after lower-casing. The UI uses
+// kebab-case. ANY value not listed (typo, missing field, new status) falls
+// back to 'manual-review' at the call sites below — a deliberately safe
+// default: an unreadable result is routed to a human, never shown as a PASS.
+// ---------------------------------------------------------------------------
+
+/** Rule (flag) outcome: PASS | OPTIMIZATION | MANUAL_REVIEW -> UI status. */
 const STATUS_MAP = {
   'pass': 'pass',
   'optimization': 'optimization',
@@ -62,6 +71,7 @@ const STATUS_MAP = {
   'manual review': 'manual-review',
 };
 
+/** RULE-000 module outcome: PRESENT | NOT_PRESENT | MANUAL_REVIEW -> UI status. */
 const COVERAGE_STATUS_MAP = {
   'present': 'present',
   'not_present': 'not-present',
@@ -70,6 +80,16 @@ const COVERAGE_STATUS_MAP = {
   'manual review': 'manual-review',
 };
 
+/**
+ * Value of the first line shaped `Label: value` (label matched
+ * case-insensitively at the start of the line; value trimmed).
+ * Single-line only — paragraph continuation lines are NOT joined.
+ * `label` is interpolated into a RegExp, so pass plain words only (all call
+ * sites use fixed constants such as 'Status' or 'Finding').
+ * @param {string[]} lines  already-trimmed, non-empty lines of one section
+ * @param {string} label
+ * @returns {string|undefined} undefined when no such line exists
+ */
 function fieldValue(lines, label) {
   const re = new RegExp(`^${label}:\\s*(.*)$`, 'i');
   for (const line of lines) {
@@ -79,6 +99,16 @@ function fieldValue(lines, label) {
   return undefined;
 }
 
+/**
+ * Splits a `## <ID> — <Name>` heading. The separator may be an em dash or a
+ * hyphen with surrounding spaces. `id` is only returned when the text before
+ * the separator looks like a rule ID (`DO-001`, `EPLI-003`, `RULE-000`:
+ * 2–6 letters, a hyphen, digits). Otherwise the whole heading becomes the
+ * name with `id: undefined` — and since the UI routes a rule to its column by
+ * ID prefix, an ID-less rule parses fine but is never displayed in a column.
+ * @param {string} headingLine  the section's first line (starts with `##`)
+ * @returns {{id: (string|undefined), name: string}}
+ */
 function parseHeading(headingLine) {
   const text = headingLine.replace(/^##\s*/, '').trim();
   const m = text.match(/^(.+?)\s+[—-]\s+(.+)$/);
@@ -88,6 +118,16 @@ function parseHeading(headingLine) {
   return { id: undefined, name: text };
 }
 
+/**
+ * Collects EVERY evidence line: `Evidence: "..."` or `Evidence (Label): "..."`.
+ * `quote` is the remainder of the line verbatim — it still includes the
+ * trailing `(Page n[, detail])` citation, which the frontend
+ * (extractPageInfo in public/index.html) splits off later.
+ * `label` is undefined (and so omitted from the JSON) when there is no
+ * parenthesised label.
+ * @param {string[]} lines
+ * @returns {{label: (string|undefined), quote: string}[]}
+ */
 function parseEvidence(lines) {
   const re = /^Evidence(?:\s*\(([^)]*)\))?:\s*(.*)$/i;
   const evidence = [];
@@ -98,6 +138,16 @@ function parseEvidence(lines) {
   return evidence;
 }
 
+/**
+ * Parses the body of the RULE-000 section into one coverage entry per
+ * `### <Module>` subsection. The module name is the heading text verbatim.
+ * Optional fields (limit, retention, premium, confidence, evidence) are only
+ * set when present. ORDER MATTERS downstream: the UI maps entries
+ * positionally to DO, EPLI, FI, CR, so the agent must always emit all four
+ * modules in that order.
+ * @param {string[]} bodyLines  lines after the `## RULE-000 — ...` heading
+ * @returns {object[]} see the return contract at the top of this file
+ */
 function parseCoverageSnapshot(bodyLines) {
   const text = bodyLines.join('\n');
   const subsections = text.split(/\n(?=###\s)/g).map(s => s.trim()).filter(Boolean);
@@ -126,6 +176,15 @@ function parseCoverageSnapshot(bodyLines) {
   });
 }
 
+/**
+ * Parses one `## <ID> — <Name>` rule section into a flag
+ * `{ id?, name, status, confidence?, finding?, recommendation?, reasoning?,
+ * evidence? }`. Fields are optional because they depend on the outcome
+ * (e.g. Recommendation exists only for OPTIMIZATION). Missing/unknown Status
+ * becomes 'manual-review'.
+ * @param {string[]} lines  all lines of the section; lines[0] is the heading
+ * @returns {object}
+ */
 function parseRuleSection(lines) {
   const { id, name } = parseHeading(lines[0]);
 
@@ -150,6 +209,21 @@ function parseRuleSection(lines) {
   return flag;
 }
 
+/**
+ * PUBLIC ENTRY POINT. Parses a whole analysis .md file.
+ *
+ * Splits on lines beginning `## ` (a `### ` line does not split). The section
+ * whose heading ID is RULE-000 feeds `coverage`; every other section becomes
+ * one entry in `flags`, in file order. Pure function: no I/O, no throwing on
+ * odd input (worst case you get manual-review flags).
+ *
+ * Gotcha: any text BEFORE the first `##` is treated as a section too and
+ * surfaces as a bogus manual-review flag — the agent's instructions forbid
+ * preamble for exactly this reason.
+ *
+ * @param {string} text  raw markdown
+ * @returns {{coverage: object[], flags: object[]}}
+ */
 function parseAnalysisMarkdown(text) {
   const sections = text.split(/\n(?=##\s)/g).map(s => s.trim()).filter(Boolean);
 

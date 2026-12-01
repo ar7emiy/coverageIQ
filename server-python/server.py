@@ -3,7 +3,21 @@
 # Same routes, same behavior:
 #   GET /api/submissions          -> list of { prefix, filename, input, output }
 #   GET /api/submissions/<prefix> -> { prefix, filename, coverage, flags }
+#   GET /api/submissions/<prefix>/pdf -> raw application/pdf of the input file
 #   GET /*                        -> static files from ../public
+#
+# ROLE: the only process in the viewer. It is stateless and read-only: it
+# looks at INPUT_DIR / OUTPUT_DIR (OneDrive-synced folders the Copilot agent
+# writes into), pairs files via file_scanner, converts an analysis .md to JSON
+# via parse_analysis, and hosts the static frontend in ../public. The browser
+# polls these routes (~every 3 s); there is no push channel, database or auth.
+# The server listens on 0.0.0.0 (all interfaces).
+#
+# Differences from the Node version worth knowing: JSON is emitted with
+# ensure_ascii (non-ASCII becomes \uXXXX — semantically identical, not
+# byte-identical), the static handler parses the URL path before lookup (so
+# query strings work) and resolves paths to block traversal outside public/.
+# Contracts: docs/DATA_CONTRACTS.md. Architecture: docs/ARCHITECTURE.md.
 import json
 import mimetypes
 import re
@@ -22,7 +36,10 @@ MIME = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Request handler; GET only (other verbs get the base class's 501)."""
+
     def _send_json(self, status, data):
+        """Write `data` as a JSON response with the given HTTP status."""
         # Compact separators to match Node's default JSON.stringify output.
         body = json.dumps(data, separators=(',', ':')).encode('utf-8')
         self.send_response(status)
@@ -32,6 +49,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _serve_static(self, path):
+        """Serve a file from PUBLIC_DIR (`/` -> index.html); 404 on miss or traversal."""
         req_path = '/index.html' if path == '/' else path
         file_path = (PUBLIC_DIR / req_path.lstrip('/')).resolve()
 
@@ -57,6 +75,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        """Route: /api/submissions, /api/submissions/<prefix>, .../<prefix>/pdf, else static."""
         path = urlparse(self.path).path
 
         # List every submission (PDF-only, analysis-only, or both) — the
