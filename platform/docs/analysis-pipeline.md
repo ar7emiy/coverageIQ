@@ -37,7 +37,7 @@ same folder the Copilot Studio agent uses, and it is read-only.
   "Your job" section is left out, because that section describes the
   OneDrive/MCP workflow. A short platform preamble replaces it: work from the
   marked pages, cite physical pages, output JSON.
-- **Rules.** Every `skills/**/<RULE>.md` file with `## Rule ID` and
+- **Rules.** Every `skills/rules/<slug>/SKILL.md` file with `## Rule ID` and
   `## Rule Name` sections becomes a rule.
   - The family (`DO`, `EPLI`, `FI`, `CR`) comes from the ID prefix.
   - `RULE-000` is the classification step.
