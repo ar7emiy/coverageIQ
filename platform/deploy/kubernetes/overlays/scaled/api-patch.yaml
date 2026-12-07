@@ -1,0 +1,19 @@
+# The base Deployment becomes the API tier.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coverageiq
+spec:
+  replicas: 2
+  strategy:
+    $patch: replace
+    type: RollingUpdate
+  template:
+    spec:
+      containers:
+        - name: coverageiq
+          env:
+            - name: ROLE
+              value: api
+            - name: REDIS_URL
+              value: redis://coverageiq-redis:6379

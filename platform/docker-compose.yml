@@ -1,0 +1,24 @@
+# Single container: UI + API + worker, in-process queue, data in a volume.
+#   cd platform && cp .env.example .env   # add Azure OpenAI settings (optional)
+#   docker compose up --build             # http://localhost:8080
+# Without AI settings it starts in demo mode.
+name: coverageiq
+services:
+  coverageiq:
+    build:
+      context: ..
+      dockerfile: platform/Dockerfile
+    image: coverageiq:latest
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLE: all
+    volumes:
+      - coverageiq-data:/data
+    restart: unless-stopped
+
+volumes:
+  coverageiq-data:

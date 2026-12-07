@@ -1,0 +1,11 @@
+# Uploaded PDFs, analysis files and job status. ReadWriteOnce is enough for
+# the single-replica base; the "scaled" overlay switches to ReadWriteMany.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: coverageiq-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi

@@ -1,0 +1,13 @@
+{
+  "name": "coverageiq-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CoverageIQ containerized platform: Angular UI, Node API, Azure OpenAI analysis worker",
+  "workspaces": ["shared", "backend", "web"],
+  "scripts": {
+    "build": "npm run build -w shared && npm run build -w backend && npm run build -w web",
+    "test": "npm run build -w shared && npm test -w backend",
+    "dev": "npm run build -w shared && npm run dev -w backend"
+  },
+  "engines": { "node": ">=22" }
+}

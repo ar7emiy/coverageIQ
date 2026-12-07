@@ -1,0 +1,461 @@
+/* ==========================================================================
+   CoverageIQ design system — copied VERBATIM from the POC (public/index.html
+   <style> block) so the Angular app looks identical. Platform-only additions
+   live in platform.css. Keep this file in step with the POC by re-copying.
+   ========================================================================== */
+  :root {
+    --navy: #062b43;
+    --navy-dark: #031c2c;
+    --navy-light: #0d4063;
+    --ice: #a4c8e1;
+    --ice-tint: #eaf3f8;
+    --ice-soft: #f4f8fb;
+    --white: #ffffff;
+
+    --bg-app: #f5f7fa;
+    --bg-card: #ffffff;
+    --bg-subtle: #f8fafc;
+    --border: rgba(6, 43, 67, 0.08);
+    --border-hover: rgba(6, 43, 67, 0.16);
+    --border-active: #a4c8e1;
+
+    --text-1: #062b43;
+    --text-2: #3a566a;
+    --text-3: #6b8699;
+    --text-4: #9db2c0;
+
+    --opt-color: #c94a29;
+    --opt-bg: #fdf3f0;
+    --opt-border: rgba(201, 74, 41, 0.2);
+
+    --rev-color: #b87b14;
+    --rev-bg: #fdf8ee;
+    --rev-border: rgba(184, 123, 20, 0.2);
+
+    --pass-color: #1a7f5a;
+    --pass-bg: #eef8f3;
+    --pass-border: rgba(26, 127, 90, 0.2);
+
+    --shadow-sm: 0 1px 3px rgba(6, 43, 67, 0.04), 0 1px 2px rgba(6, 43, 67, 0.02);
+    --shadow-md: 0 4px 16px rgba(6, 43, 67, 0.06), 0 1px 3px rgba(6, 43, 67, 0.03);
+    --shadow-lg: 0 12px 36px rgba(6, 43, 67, 0.09), 0 2px 6px rgba(6, 43, 67, 0.03);
+    --shadow-active: 0 0 0 2px var(--navy), 0 8px 24px rgba(6, 43, 67, 0.12);
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+
+    --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+    --font-mono: 'JetBrains Mono', SFMono-Regular, monospace;
+    --font-display: 'Space Grotesk', sans-serif;
+    --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+    --gold: #D4AF37;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: var(--font-main);
+    background: var(--bg-app);
+    color: var(--text-1);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    /* overflow-wrap/word-break inherit to every dynamically-injected card and
+       evidence quote below — without this, a long unbroken run of text (a
+       policy quote, a long module name) ignores its container's shrinking
+       width when the PDF pane opens and visually spills past the card's
+       rounded border instead of wrapping. */
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+
+  /* ---------- splash screen (restored exactly as in the classic UI) ---------- */
+  #splashScreen{
+    position:fixed; inset:0; z-index:100; background:#ffffff;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    padding-bottom:9vh; gap:22px;
+    transition:opacity 0.5s ease;
+  }
+  #splashScreen.hidden{ opacity:0; pointer-events:none; }
+  #splashCubeStage{ position:absolute; inset:0; z-index:0; }
+  #splashCubeStage canvas{ width:100%; height:100%; display:block; }
+  #splashWordmark{
+    position:relative; z-index:1;
+    font-family:'Poppins', var(--font-display), sans-serif; font-weight:700; font-size:34px;
+    color:#3a3f46; letter-spacing:-0.01em; opacity:1;
+  }
+  #splashWordmark span{ color:var(--gold); }
+  #enterBtn{
+    position:relative; z-index:1;
+    font-family:var(--font-main); font-size:13.5px; font-weight:600; color:#fff;
+    background:var(--navy); border:none; padding:11px 26px; border-radius:24px; cursor:pointer;
+    transition:background 0.15s ease;
+  }
+  #enterBtn:hover{ background:var(--navy-light); }
+  #enterBtn.fading{ opacity:0; pointer-events:none; transition:opacity 0.25s ease; }
+  #splashWordmark.fading{ opacity:0; transition:opacity 0.25s ease; }
+
+  .app-shell { height: 100vh; display: flex; overflow: hidden; opacity: 0; transition: opacity 0.4s ease; }
+  .app-shell.ready { opacity: 1; }
+
+  /* ---------- inter-page loader (restored exactly as in the classic UI) ---------- */
+  .loader-overlay{
+    position:fixed; inset:0; z-index:50;
+    background:rgba(255,255,255,0.82);
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    padding-bottom:9vh; gap:22px;
+    opacity:0; pointer-events:none; transition:opacity 0.45s ease;
+  }
+  .loader-overlay.show{ opacity:1; pointer-events:all; }
+  .cube-stage{ position:absolute; inset:0; z-index:0; }
+  .cube-stage canvas{ width:100%; height:100%; display:block; }
+  .loader-caption{ position:relative; z-index:1; font-family:var(--font-mono); font-size:13px; color:var(--text-2); text-align:center; }
+  .loader-caption .fname{ color:var(--navy); font-weight:600; }
+  .loader-dot{ display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--rev-color);
+    margin-left:6px; animation:blink 1s ease-in-out infinite; }
+  @keyframes blink{ 0%,100%{ opacity:1; } 50%{ opacity:0.25; } }
+
+  /* ========== CENTER: COVERAGEIQ WORKSPACE ========== */
+  .workspace-main {
+    flex: 1; min-width: 0; display: flex; flex-direction: column;
+    height: 100vh; overflow: hidden; background: var(--bg-app);
+  }
+
+  .top-navbar {
+    height: 60px; background: var(--navy); color: #ffffff; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; z-index: 10; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .nav-left { display: flex; align-items: center; gap: 16px; }
+
+  /* Brand mark restored exactly as in the classic UI — same icon, same wordmark. */
+  .brand{ display:flex; align-items:center; gap:9px; }
+  .brand-mark{ width:28px; height:28px; border-radius:7px; background:rgba(255,255,255,0.14);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .brand-mark svg{ width:20px; height:20px; }
+  .brand h1{ font-family:var(--font-display); font-size:15px; font-weight:600; letter-spacing:-0.01em; color:#ffffff; }
+
+  .doc-dropdown { position: relative; }
+  .doc-capsule {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 4px 12px; border-radius: var(--radius-xl); font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.9); cursor: pointer; max-width: 320px;
+    transition: background 0.2s ease;
+  }
+  .doc-capsule:hover { background: rgba(255, 255, 255, 0.14); }
+  .doc-capsule:disabled { cursor: default; opacity: 0.6; }
+  .doc-capsule .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-capsule svg { width: 11px; height: 11px; flex-shrink: 0; transition: transform 0.15s ease; }
+  .doc-capsule.open svg { transform: rotate(180deg); }
+
+  .doc-prefix-badge {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--navy);
+    background: var(--ice); padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+
+  .doc-menu {
+    display: none; position: absolute; top: calc(100% + 8px); left: 0; width: 300px;
+    background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md);
+    overflow: hidden; box-shadow: var(--shadow-lg); z-index: 40;
+  }
+  .doc-menu.show { display: block; }
+  .doc-menu-label {
+    font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-3); padding: 10px 14px 6px;
+  }
+  .doc-item { padding: 10px 14px; cursor: pointer; color: var(--text-1); border-top: 1px solid var(--border); }
+  .doc-item:hover { background: var(--bg-app); }
+  .doc-item.active { background: var(--ice-soft); }
+  .doc-item-row { display: flex; align-items: center; gap: 9px; }
+  .doc-item-name { font-size: 12.5px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-item-tag {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 5px;
+    font-family: var(--font-mono); font-size: 10px; padding: 2px 7px; border-radius: var(--radius-xl);
+  }
+  .doc-item-tag.pending { background: var(--rev-bg); color: var(--rev-color); }
+  .doc-item-tag.missing-source { background: var(--opt-bg); color: var(--opt-color); }
+  .doc-empty-note { padding: 14px; font-size: 12.5px; color: var(--text-3); }
+
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+
+  .btn-apple {
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff; padding: 6px 14px; border-radius: var(--radius-sm); font-size: 12.5px;
+    font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    transition: all 0.2s var(--ease-apple); font-family: var(--font-main);
+  }
+  .btn-apple:hover { background: var(--ice); color: var(--navy); border-color: var(--ice); }
+  .btn-apple.active { background: var(--white); color: var(--navy); border-color: var(--white); }
+
+  .workspace-scroll {
+    flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 24px;
+  }
+
+  .section-headline {
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-3); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  /* ========== COVERAGE CLASSIFICATION — thin horizontal bars ========== */
+  /* Stacked full-width rows, not a grid — each bar shows only module code,
+     name, and status by default. Classification is secondary to the rule
+     suggestions below, so it shouldn't compete with them for vertical space;
+     everything past the essentials lives behind the "Details" dropdown. */
+  .squares-container { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; align-items: start; }
+
+  .coverage-bar {
+    background: var(--bg-card); border: 1.5px solid var(--border); border-radius: var(--radius-md);
+    overflow: hidden; transition: border-color 0.2s ease, box-shadow 0.2s ease; box-shadow: var(--shadow-sm);
+  }
+  .coverage-bar.selected { border-color: var(--navy); box-shadow: var(--shadow-active); }
+
+  .coverage-bar-head {
+    display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .coverage-bar-head:hover { background: var(--bg-subtle); }
+
+  .module-code {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--navy);
+    background: var(--ice-tint); padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+  .coverage-bar-title {
+    font-size: 12.5px; font-weight: 700; color: var(--navy); flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .status-tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: var(--radius-xl); white-space: nowrap; flex-shrink: 0; }
+  .status-tag.present { background: var(--pass-bg); color: var(--pass-color); border: 1px solid var(--pass-border); }
+  .status-tag.review { background: var(--rev-bg); color: var(--rev-color); border: 1px solid var(--rev-border); }
+  .status-tag.not-present { background: #f1f5f9; color: var(--text-3); border: 1px solid #e2e8f0; }
+
+  .coverage-bar-details { border-top: 1px solid var(--border); }
+  .coverage-bar-details summary {
+    cursor: pointer; color: var(--text-3); font-weight: 600; font-size: 11px; list-style: none;
+    display: flex; align-items: center; gap: 4px; padding: 6px 14px; user-select: none;
+  }
+  .coverage-bar-details summary:hover { color: var(--navy); }
+  .coverage-bar-details summary::-webkit-details-marker { display: none; }
+  .coverage-bar-details summary::before { content: '▸'; font-size: 9px; transition: transform 0.15s ease; }
+  .coverage-bar-details[open] summary::before { transform: rotate(90deg); }
+  .coverage-bar-body { padding: 4px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .coverage-bar-metrics { font-size: 13px; font-weight: 600; color: var(--navy); }
+
+  .card-evidence-snippet { background: var(--bg-subtle); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .ev-header-line { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--text-3); }
+  .ev-quote-text {
+    font-family: var(--font-mono); font-size: 11.5px; line-height: 1.45; color: var(--text-2);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  .card-summary-pills { display: flex; gap: 6px; }
+  .summary-pill { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+  .summary-pill.opt { background: var(--opt-bg); color: var(--opt-color); border: 1px solid var(--opt-border); }
+  .summary-pill.rev { background: var(--rev-bg); color: var(--rev-color); border: 1px solid var(--rev-border); }
+  .summary-pill.pass { background: var(--pass-bg); color: var(--pass-color); border: 1px solid var(--pass-border); }
+
+  /* ========== RULES ACCORDION DECK ========== */
+  .rules-section-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+  .rules-filter-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .filter-pill {
+    background: var(--white); border: 1px solid var(--border); padding: 5px 12px; border-radius: var(--radius-xl);
+    font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer; transition: all 0.2s ease;
+    font-family: var(--font-main);
+  }
+  .filter-pill:hover { border-color: var(--navy); color: var(--navy); }
+  .filter-pill.active { background: var(--navy); color: #ffffff; border-color: var(--navy); }
+
+  .rules-search {
+    background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-xl);
+    padding: 5px 14px; font-size: 12.5px; font-family: var(--font-main); color: var(--text-1);
+    width: 180px; outline: none; transition: width 0.2s var(--ease-apple), border-color 0.2s ease;
+  }
+  .rules-search:focus { border-color: var(--navy); width: 220px; }
+
+  .columns-deck { display: flex; gap: 14px; min-height: 420px; flex: 1; width: 100%; transition: all 0.35s var(--ease-apple); }
+
+  .deck-col {
+    flex: 1; background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
+    display: flex; flex-direction: column; box-shadow: var(--shadow-sm); overflow: hidden;
+    transition: flex 0.35s var(--ease-apple), border-color 0.2s ease; min-width: 0;
+  }
+  .deck-col:hover { border-color: var(--border-hover); }
+
+  /* Fixed px, not a percentage — collapsed columns should stay this narrow
+     regardless of viewport width, leaving as much room as possible for
+     whichever column is actually expanded. */
+  .columns-deck.has-expanded .deck-col { flex: 0 0 32px; }
+  /* flex:1 1 0 (not a fixed 58%) so 1+ simultaneously-expanded columns —
+     which happens when a PDF passage is cited by rules in more than one
+     module — share the remaining space evenly instead of overflowing. */
+  .columns-deck.has-expanded .deck-col.expanded { flex: 1 1 0; min-width: 220px; border-color: var(--navy); box-shadow: var(--shadow-md); }
+
+  .col-top-bar {
+    padding: 14px 16px; background: var(--white); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none;
+  }
+  .col-title-group { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+  .col-main-title { font-size: 14px; font-weight: 700; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .col-count-bubble {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-3);
+    background: var(--bg-app); padding: 2px 7px; border-radius: var(--radius-xl); flex-shrink: 0;
+  }
+
+  .col-strip-view { display: none; flex-direction: column; align-items: center; padding: 10px 2px; gap: 8px; height: 100%; cursor: pointer; }
+  .columns-deck.has-expanded .deck-col:not(.expanded) .col-strip-view { display: flex; }
+  .columns-deck.has-expanded .deck-col:not(.expanded) .col-scroll-feed { display: none; }
+  .col-strip-view .module-code { font-size: 9px; padding: 1px 3px; }
+
+  .strip-vertical-title {
+    writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg);
+    font-size: 11px; font-weight: 700; color: var(--navy); letter-spacing: 0.02em; margin-top: 6px;
+  }
+  .strip-pills { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  .strip-pill { font-family: var(--font-mono); font-size: 9px; font-weight: 700; padding: 2px 3px; border-radius: 3px; min-width: 20px; text-align: center; }
+
+  .col-scroll-feed { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; flex: 1; background: #fafbfc; }
+
+  .rule-item-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 16px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;
+    transition: all 0.2s var(--ease-apple); box-shadow: var(--shadow-sm);
+  }
+  .rule-item-card:hover { border-color: var(--border-hover); box-shadow: var(--shadow-md); }
+  .rule-item-card.rule-selected { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy); }
+  .rule-item-card.opt { border-left: 4px solid var(--opt-color); }
+  .rule-item-card.rev { border-left: 4px solid var(--rev-color); }
+  .rule-item-card.pass { border-left: 4px solid var(--pass-color); }
+
+  .rule-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .rule-id-label {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--navy);
+    background: var(--ice-tint); padding: 2px 6px; border-radius: 4px; display: inline-block; margin-bottom: 4px;
+  }
+  .rule-headline { font-size: 14.5px; font-weight: 700; color: var(--navy); line-height: 1.35; }
+  .rule-pill-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: var(--radius-xl); white-space: nowrap; flex-shrink: 0; }
+  .rule-pill-badge.opt { background: var(--opt-bg); color: var(--opt-color); border: 1px solid var(--opt-border); }
+  .rule-pill-badge.rev { background: var(--rev-bg); color: var(--rev-color); border: 1px solid var(--rev-border); }
+  .rule-pill-badge.pass { background: var(--pass-bg); color: var(--pass-color); border: 1px solid var(--pass-border); }
+
+  .rule-finding-body { font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+  .rule-recommendation-box { background: var(--opt-bg); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--opt-color); }
+  .rec-label-eyebrow { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--opt-color); margin-bottom: 4px; }
+
+  .rule-evidence-box { background: var(--bg-subtle); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+  .rule-evidence-box + .rule-evidence-box { margin-top: -2px; }
+  .ev-meta-line { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-3); gap: 8px; }
+  .btn-doc-link {
+    background: none; border: none; color: var(--navy); cursor: pointer; font-size: 11.5px;
+    font-family: var(--font-mono); font-weight: 700; text-decoration: underline; white-space: nowrap; flex-shrink: 0; padding: 0;
+  }
+  .btn-doc-link:hover { color: var(--navy-light); }
+  .ev-quote-string { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; color: var(--text-1); }
+
+  .rule-reasoning-body { font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+  .rule-confidence-line { font-size: 11px; color: var(--text-4); font-family: var(--font-mono); }
+
+  .empty-state-view {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 40px 16px; gap: 8px; color: var(--text-3); flex: 1;
+  }
+  .empty-state-view .es-title { font-size: 14px; font-weight: 700; color: var(--navy); margin-top: 6px; }
+  .empty-state-view p { font-size: 12.5px; line-height: 1.5; max-width: 260px; }
+  .empty-state-view svg { width: 24px; height: 24px; }
+
+  .workspace-empty { display: flex; align-items: center; justify-content: center; flex: 1; }
+  .workspace-empty .empty-state-view { padding: 70px 20px; }
+  .workspace-empty .icon-ring {
+    width: 44px; height: 44px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; margin-bottom: 4px;
+  }
+
+  /* ========== RIGHT: PDF SIDEBAR (evidence-highlight placeholder) ========== */
+  .pdf-sidebar {
+    flex: 0 0 0px; width: 0; background: #f0f4f8; border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; transition: width 0.35s var(--ease-apple), flex-basis 0.35s var(--ease-apple);
+    overflow: hidden; z-index: 20; position: relative;
+  }
+  .pdf-sidebar.open { flex: 0 0 420px; width: 420px; }
+  .pdf-sidebar.resizing { transition: none; } /* 1:1 with the mouse while dragging, not chasing the open/close animation */
+
+  .pdf-resize-handle {
+    /* left:0 (not a negative offset) — .pdf-sidebar has overflow:hidden, which
+       clips *and blocks hit-testing on* anything positioned outside its own
+       box, so a handle hanging off the left edge would be unclickable. */
+    position: absolute; left: 0; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 30;
+  }
+  .pdf-resize-handle:hover, .pdf-resize-handle.active { background: var(--border-active); }
+
+  .pdf-bar-header { height: 60px; padding: 0 20px; background: var(--white); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .pdf-header-title { font-size: 13px; font-weight: 700; color: var(--navy); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-pdf-close { background: none; border: none; cursor: pointer; color: var(--text-3); padding: 4px; border-radius: var(--radius-sm); flex-shrink: 0; }
+  .btn-pdf-close:hover { background: var(--bg-app); color: var(--navy); }
+
+  .pdf-zoom-controls { display: flex; align-items: center; gap: 2px; background: var(--bg-app); border-radius: var(--radius-xl); padding: 3px; flex-shrink: 0; }
+  .btn-pdf-zoom {
+    background: none; border: none; cursor: pointer; color: var(--text-2); width: 22px; height: 22px; border-radius: 50%;
+    font-size: 14px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center;
+  }
+  .btn-pdf-zoom:hover { background: var(--white); color: var(--navy); box-shadow: var(--shadow-sm); }
+  .pdf-zoom-label { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); width: 34px; text-align: center; flex-shrink: 0; }
+
+  .pdf-document-scroll { flex: 1; overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; align-items: center; }
+  .pdf-native-frame { width: 100%; height: 100%; border: none; border-radius: var(--radius-sm); background: #fff; }
+
+  /* Real rendered PDF page (PDF.js canvas) with absolutely-positioned
+     highlight overlays for fuzzy-matched evidence passages — one rect per
+     line the passage spans, positioned in the page's own pixel space.
+     .pdf-page-zoom-wrap reserves the zoomed layout size; .pdf-real-page
+     stays sized at the "100%" logical size and gets CSS-transformed up to
+     fill it — zoom is then just changing these two numbers, no re-render. */
+  .pdf-page-zoom-wrap { flex-shrink: 0; }
+  .pdf-real-page {
+    position: relative; box-shadow: var(--shadow-md); border-radius: 4px; overflow: hidden;
+    transform-origin: top left;
+  }
+  .pdf-real-page canvas { display: block; width: 100%; height: 100%; }
+  .pdf-real-highlight {
+    position: absolute; background: rgba(201, 74, 41, 0.28); border-bottom: 2px solid var(--opt-color);
+    cursor: pointer; border-radius: 2px; transition: opacity 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .pdf-real-highlight.dimmed { opacity: 0.25; background: rgba(107, 134, 153, 0.25); border-bottom-color: var(--text-4); }
+  .pdf-real-highlight.active-highlight { background: rgba(201, 74, 41, 0.4); box-shadow: 0 0 0 2px var(--navy); }
+
+  .pdf-sheet {
+    width: 100%; max-width: 370px; background: var(--white); border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md); padding: 20px 20px 16px; font-family: var(--font-mono);
+    font-size: 11px; line-height: 1.65; color: #1e293b; position: relative;
+  }
+  .pdf-section-title { font-weight: 700; font-size: 12px; color: var(--navy); border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 10px; }
+  .pdf-evidence-item { margin-bottom: 12px; border-radius: 6px; cursor: pointer; transition: opacity 0.2s ease, box-shadow 0.2s ease; }
+  .pdf-evidence-item:last-child { margin-bottom: 0; }
+  .pdf-evidence-source { font-size: 10px; color: var(--text-3); margin-bottom: 4px; font-weight: 600; }
+  .pdf-text-highlight {
+    background: var(--opt-bg); border-bottom: 2px solid var(--opt-color); padding: 4px 6px;
+    font-weight: 600; color: var(--opt-color); border-radius: 3px; display: block;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  /* Selecting a rule or a passage (selectRule/selectSection) dims every
+     unrelated passage instead of just flashing one — that's what makes
+     "select one, everything else dims" work as a persistent state. */
+  .pdf-evidence-item.dimmed { opacity: 0.32; }
+  .pdf-evidence-item.dimmed .pdf-text-highlight { background: var(--bg-subtle); border-bottom-color: var(--border); color: var(--text-3); }
+  .pdf-evidence-item.active-highlight { box-shadow: 0 0 0 2px var(--navy); }
+
+  .section-filter-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--ice-tint); border: 1px solid var(--border-active); border-radius: var(--radius-sm);
+    padding: 8px 12px; font-size: 12px; color: var(--navy); font-weight: 600;
+  }
+
+  @media (max-width: 1400px) { .pdf-sidebar.open { width: 360px; flex-basis: 360px; } }
+  @media (max-width: 1100px) {
+    .columns-deck { flex-direction: column; }
+    .columns-deck.has-expanded .deck-col { flex: 1 1 auto !important; }
+  }

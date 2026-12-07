@@ -1,0 +1,14 @@
+# Non-secret settings. Secrets (AZURE_OPENAI_API_KEY, BASIC_AUTH_PASSWORD, ...)
+# go in the "coverageiq-secrets" Secret — see secret.example.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coverageiq-config
+data:
+  AZURE_OPENAI_ENDPOINT: ""          # https://<resource>.openai.azure.com
+  AZURE_OPENAI_DEPLOYMENT: ""
+  AZURE_OPENAI_API_VERSION: "2024-10-21"
+  LLM_CONCURRENCY: "4"
+  MAX_UPLOAD_MB: "50"
+  OCR_ENABLED: "true"
+  LOG_LEVEL: "info"

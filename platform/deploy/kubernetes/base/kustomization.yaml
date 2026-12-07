@@ -1,0 +1,24 @@
+# CoverageIQ on any Kubernetes (AKS, EKS, GKE, on-prem).
+# Single-replica topology: one pod runs UI + API + worker (ROLE=all).
+#   kubectl create namespace coverageiq
+#   kubectl -n coverageiq create secret generic coverageiq-secrets \
+#     --from-literal=AZURE_OPENAI_API_KEY=...        # omit to use workload identity
+#   kubectl apply -k platform/deploy/kubernetes/base
+# Set the image to your registry copy:
+#   cd base && kustomize edit set image coverageiq=<registry>/coverageiq:<tag>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: coverageiq
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: coverageiq
+resources:
+  - configmap.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+images:
+  - name: coverageiq
+    newName: coverageiq
+    newTag: latest

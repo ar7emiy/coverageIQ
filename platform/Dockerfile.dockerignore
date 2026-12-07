@@ -1,0 +1,22 @@
+# Build context is the repository root; only send what the image needs.
+**
+!platform/package.json
+!platform/package-lock.json
+!platform/shared/package.json
+!platform/shared/tsconfig.json
+!platform/shared/src/**
+!platform/backend/package.json
+!platform/backend/tsconfig.json
+!platform/backend/src/**
+!platform/backend/test/**
+!platform/web/package.json
+!platform/web/angular.json
+!platform/web/tsconfig*.json
+!platform/web/scripts/**
+!platform/web/src/**
+!platform/web/public/**
+platform/web/public/pdfjs/**
+!skills/**
+!test_coverageIQ_data/**
+!server/parseAnalysis.js
+!public/index.html

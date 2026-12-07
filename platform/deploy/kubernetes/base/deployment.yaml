@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coverageiq
+  labels:
+    app.kubernetes.io/name: coverageiq
+    app.kubernetes.io/component: app
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO volume + in-process queue: never two pods at once
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: coverageiq
+      app.kubernetes.io/component: app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: coverageiq
+        app.kubernetes.io/component: app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: coverageiq
+          image: coverageiq
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLE
+              value: all
+          envFrom:
+            - configMapRef:
+                name: coverageiq-config
+            - secretRef:
+                name: coverageiq-secrets
+                optional: true
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }   # page renders for OCR
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: coverageiq-data
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coverageiq-worker
+  labels:
+    app.kubernetes.io/name: coverageiq
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: coverageiq
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: coverageiq
+        app.kubernetes.io/component: worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 300   # let an in-flight analysis finish
+      containers:
+        - name: worker
+          image: coverageiq
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: ROLE, value: worker }
+            - { name: REDIS_URL, value: "redis://coverageiq-redis:6379" }
+            - { name: WORKER_CONCURRENCY, value: "2" }
+          envFrom:
+            - configMapRef:
+                name: coverageiq-config
+            - secretRef:
+                name: coverageiq-secrets
+                optional: true
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: coverageiq-data
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,225 @@
+@let cur = current();
+@if (!cur) {
+  <!-- Nothing uploaded yet -->
+  <div class="workspace-empty">
+    <div class="empty-state-view">
+      <div class="icon-ring">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--text-3)" stroke-width="2"><path d="M4 4v16h16V8l-6-4H4z" /><path d="M14 4v4h4" /></svg>
+      </div>
+      <div class="es-title">Waiting for a submission</div>
+      <p>Upload a D&amp;O policy, quote or specimen wording (PDF) to start a review — or drop it anywhere on this page.</p>
+      <button class="ciq-btn-primary" type="button" (click)="upload.emit()">Upload PDF</button>
+    </div>
+  </div>
+} @else if (!cur.output) {
+  <!-- PDF received, no analysis yet: job progress / failure / not started -->
+  <div class="workspace-empty">
+    <div class="empty-state-view ciq-job-view">
+      @let j = job();
+      @if (j?.status === 'failed') {
+        <div class="icon-ring ciq-icon-fail">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--opt-color)" stroke-width="2"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a1 1 0 00.86 1.5h18.64a1 1 0 00.86-1.5L13.71 3.86a1 1 0 00-1.72 0z" /></svg>
+        </div>
+        <div class="es-title">Analysis failed</div>
+        <p>{{ cur.filename }} could not be analyzed.</p>
+        <div class="ciq-error-box">{{ j?.error }}</div>
+        <button class="ciq-btn-primary" type="button" [disabled]="busy()" (click)="reanalyze()">Retry analysis</button>
+      } @else if (j) {
+        <div class="icon-ring">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--text-3)" stroke-width="2"><path d="M12 6v6l4 2" /><circle cx="12" cy="12" r="9" /></svg>
+        </div>
+        <div class="es-title">Analysis in progress</div>
+        <p>{{ cur.filename }} has been received. Flags will appear here as soon as CoverageIQ finishes reviewing it.</p>
+        <div class="ciq-progress" role="progressbar" [attr.aria-valuenow]="progressPct()" aria-valuemin="0" aria-valuemax="100">
+          <div class="ciq-progress-fill" [style.width.%]="progressPct()"></div>
+        </div>
+        <ol class="ciq-steps">
+          @for (s of steps(); track s.status) {
+            <li [class]="s.state">{{ s.label }}</li>
+          }
+        </ol>
+        @if (j.stage) { <div class="ciq-stage">{{ j.stage }}</div> }
+      } @else {
+        <div class="icon-ring">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--text-3)" stroke-width="2"><path d="M12 6v6l4 2" /><circle cx="12" cy="12" r="9" /></svg>
+        </div>
+        <div class="es-title">Not analyzed yet</div>
+        <p>{{ cur.filename }} is in the input folder but hasn't been analyzed.</p>
+        <button class="ciq-btn-primary" type="button" [disabled]="busy()" (click)="reanalyze()">Analyze now</button>
+      }
+      @if (actionError()) { <div class="ciq-error-box">{{ actionError() }}</div> }
+    </div>
+  </div>
+} @else {
+  <!-- Analysis summary / re-run status (platform addition) -->
+  @let j = job();
+  <div class="ciq-meta-bar" [class.running]="jobActive()" [class.failed]="j?.status === 'failed'">
+    @if (jobActive()) {
+      <span class="ciq-meta-strong">Re-analysis in progress — {{ j?.stage ?? 'queued' }}</span>
+      <div class="ciq-progress small"><div class="ciq-progress-fill" [style.width.%]="progressPct()"></div></div>
+    } @else if (j?.status === 'failed') {
+      <span class="ciq-meta-strong">Last re-analysis failed: {{ j?.error }}</span>
+      <span>Showing the previous analysis.</span>
+    } @else if (j) {
+      <span>Analyzed {{ j.finishedAt | date: 'medium' }}</span>
+      @if (j.model) { <span>· {{ j.provider }} / {{ j.model }}</span> }
+      @if (j.pageCount) { <span>· {{ j.pageCount }} pages{{ j.ocrPages?.length ? ' (' + j.ocrPages?.length + ' OCR)' : '' }}</span> }
+      @if (j.verification; as v) {
+        <span class="ciq-verify" title="Quotes checked against the PDF text: verified on the cited page / page corrected / not found">
+          · Evidence: {{ v.verified + v.pageCorrected }} verified
+          @if (v.pageCorrected) { ({{ v.pageCorrected }} page-corrected) }
+          @if (v.unverified) { <b class="ciq-unverified">· {{ v.unverified }} unverified</b> }
+        </span>
+      }
+      @if (j.usage?.promptTokens) { <span>· {{ j.usage?.promptTokens | number }} in / {{ j.usage?.completionTokens | number }} out tokens</span> }
+    } @else {
+      <span>Imported analysis file</span>
+    }
+    <span class="ciq-meta-actions">
+      <a class="btn-doc-link" [href]="api.analysisUrl(cur.prefix)" download>Download .md</a>
+      @if (cur.input && !jobActive()) {
+        <button class="btn-doc-link" type="button" [disabled]="busy()" (click)="reanalyze()">Re-run analysis</button>
+      }
+    </span>
+  </div>
+  @if (actionError()) { <div class="ciq-error-box">{{ actionError() }}</div> }
+
+  <section>
+    <div class="section-headline"><span>Coverage Classification</span><span>RULE-000 Snapshot</span></div>
+    <div class="squares-container">
+      @for (m of moduleViews(); track m.code) {
+        <div class="coverage-bar" [class.selected]="m.expanded" [attr.data-module]="m.code">
+          <div class="coverage-bar-head" (click)="store.toggleModule(m.code)">
+            <span class="module-code">{{ m.code }}</span>
+            <span class="coverage-bar-title" [title]="m.title">{{ m.title }}</span>
+            <span class="status-tag" [class]="tagClass[m.coverage.status] ?? 'not-present'">{{ tagLabel[m.coverage.status] ?? m.coverage.status }}</span>
+          </div>
+          <details class="coverage-bar-details" [open]="openDetails().has(m.code)" (toggle)="toggleDetails(m.code, $event)">
+            <summary>Details</summary>
+            <div class="coverage-bar-body">
+              <div class="coverage-bar-metrics">{{ m.metrics }}</div>
+              <div class="card-summary-pills">
+                @if (m.coverage.status === 'not-present') {
+                  <span style="font-size: 11px; color: var(--text-4)">0 Rules — Ineligible</span>
+                } @else {
+                  @if (m.counts.optimization) { <span class="summary-pill opt">{{ m.counts.optimization }} Opt</span> }
+                  @if (m.counts['manual-review']) { <span class="summary-pill rev">{{ m.counts['manual-review'] }} Rev</span> }
+                  @if (m.counts.pass) { <span class="summary-pill pass">{{ m.counts.pass }} Pass</span> }
+                  @if (!m.rules.length) { <span style="font-size: 11px; color: var(--text-4)">0 Rules</span> }
+                }
+              </div>
+              @if (m.evidence) {
+                <div class="card-evidence-snippet">
+                  <div class="ev-header-line"><span>Evidence</span><span>{{ m.evidence.page }}</span></div>
+                  <p class="ev-quote-text">"{{ m.evidence.text }}"</p>
+                </div>
+              }
+            </div>
+          </details>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 12px">
+    <div class="rules-section-bar">
+      <div class="section-headline" style="margin-bottom: 0"><span>Evaluated Skill Rules</span></div>
+      <div class="rules-filter-pills">
+        <input type="text" class="rules-search" placeholder="Filter rules..." [value]="store.searchQuery()" (input)="onSearch($event)" />
+        <button class="filter-pill" [class.active]="store.activeFilter() === 'all'" (click)="setFilter('all')">All</button>
+        <button class="filter-pill" [class.active]="store.activeFilter() === 'optimization'" (click)="setFilter('optimization')">Optimization ({{ counts().optimization }})</button>
+        <button class="filter-pill" [class.active]="store.activeFilter() === 'manual-review'" (click)="setFilter('manual-review')">Manual Review ({{ counts()['manual-review'] }})</button>
+        <button class="filter-pill" [class.active]="store.activeFilter() === 'pass'" (click)="setFilter('pass')">Pass ({{ counts().pass }})</button>
+      </div>
+    </div>
+    @if (sectionBanner(); as banner) {
+      <div class="section-filter-banner">
+        <span>{{ banner }}</span>
+        <button class="btn-doc-link" (click)="store.clearSelection()">Clear</button>
+      </div>
+    }
+    <div class="columns-deck" [class.has-expanded]="store.expanded().size > 0">
+      @for (m of moduleViews(); track m.code) {
+        <div class="deck-col" [class.expanded]="m.expanded" [attr.data-module]="m.code">
+          <div class="col-top-bar" (click)="store.toggleModule(m.code)">
+            <div class="col-title-group">
+              <span class="module-code">{{ m.code }}</span>
+              <span class="col-main-title">{{ m.title }}</span>
+              <span class="col-count-bubble">{{ m.rules.length }}</span>
+            </div>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+          </div>
+          <div class="col-strip-view" (click)="store.toggleModule(m.code)">
+            <span class="module-code">{{ m.code }}</span>
+            <div class="strip-pills">
+              @if (m.counts.optimization) { <span class="strip-pill" style="background: var(--opt-bg); color: var(--opt-color)">{{ m.counts.optimization }} Opt</span> }
+              @if (m.counts['manual-review']) { <span class="strip-pill" style="background: var(--rev-bg); color: var(--rev-color)">{{ m.counts['manual-review'] }} Rev</span> }
+              @if (m.counts.pass) { <span class="strip-pill" style="background: var(--pass-bg); color: var(--pass-color)">{{ m.counts.pass }} Pass</span> }
+              @if (!m.rules.length) { <span class="strip-pill" style="background: #f1f5f9; color: var(--text-3)">0</span> }
+            </div>
+            <span class="strip-vertical-title">{{ m.title }}</span>
+          </div>
+          <div class="col-scroll-feed">
+            @if (m.coverage.status === 'not-present') {
+              <div class="empty-state-view">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><path d="M4.93 4.93l14.14 14.14" /></svg>
+                <div class="es-title">Coverage Not Present</div>
+                <p>Rules were skipped by the evaluation chain because this module wasn't purchased.</p>
+              </div>
+            } @else if (m.coverage.status === 'manual-review') {
+              <div class="empty-state-view">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a1 1 0 00.86 1.5h18.64a1 1 0 00.86-1.5L13.71 3.86a1 1 0 00-1.72 0z" /></svg>
+                <div class="es-title">Classification Needs Review</div>
+                <p>RULE-000 couldn't reliably classify this module, so its rules did not run.</p>
+              </div>
+            } @else if (!m.rules.length) {
+              <div class="empty-state-view">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16h16V8l-6-4H4z" /><path d="M14 4v4h4" /></svg>
+                <div class="es-title">No rules evaluated</div>
+                <p>No results for this module yet.</p>
+              </div>
+            } @else {
+              @for (r of m.rules; track r.key) {
+                <div
+                  class="rule-item-card"
+                  [class]="'rule-item-card ' + r.cls"
+                  [class.rule-selected]="store.selectedRuleKey() === r.key"
+                  [style.display]="visible(r) ? 'flex' : 'none'"
+                  [attr.data-source-key]="r.key"
+                  (click)="store.selectRule(r.key)"
+                >
+                  <div class="rule-header-row">
+                    <div>
+                      @if (r.flag.id) { <span class="rule-id-label">{{ r.flag.id }}</span> }
+                      <div class="rule-headline">{{ r.flag.name }}</div>
+                    </div>
+                    <span class="rule-pill-badge" [class]="'rule-pill-badge ' + r.cls">{{ r.label }}</span>
+                  </div>
+                  @if (r.flag.finding) { <p class="rule-finding-body">{{ r.flag.finding }}</p> }
+                  @if (r.flag.recommendation) {
+                    <div class="rule-recommendation-box"><div class="rec-label-eyebrow">Recommendation</div>{{ r.flag.recommendation }}</div>
+                  }
+                  @for (e of r.evidence; track $index) {
+                    <div class="rule-evidence-box" [class.ciq-unverified-ev]="e.label?.startsWith('Unverified')">
+                      <div class="ev-meta-line">
+                        <span>{{ e.label ? 'Evidence — ' + e.label : 'Evidence' }}</span>
+                        @if (e.sectionId && e.page) {
+                          <button class="btn-doc-link" (click)="jump(e.sectionId, $event)">Jump to Page {{ e.page }} →</button>
+                        } @else {
+                          <span class="btn-doc-link" style="color: var(--text-4); text-decoration: none; cursor: default">Page unknown</span>
+                        }
+                      </div>
+                      <div class="ev-quote-string">"{{ e.text }}"</div>
+                    </div>
+                  }
+                  @if (r.flag.reasoning) { <p class="rule-reasoning-body">{{ r.flag.reasoning }}</p> }
+                  @if (r.flag.confidence) { <div class="rule-confidence-line">Confidence: {{ r.flag.confidence }}</div> }
+                </div>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+}

@@ -1,0 +1,14 @@
+# Scaled topology: N API pods + M worker pods, BullMQ on Redis, shared RWX
+# volume. In production use a managed Redis (Azure Cache for Redis,
+# ElastiCache, Memorystore) and set REDIS_URL accordingly; the bundled
+# redis.yaml is for evaluation.
+#   kubectl apply -k platform/deploy/kubernetes/overlays/scaled
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - worker.yaml
+  - redis.yaml
+patches:
+  - path: api-patch.yaml
+  - path: pvc-patch.yaml

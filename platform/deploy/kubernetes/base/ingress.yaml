@@ -1,0 +1,23 @@
+# Adjust host/class/TLS for your cluster. Uploads can be up to MAX_UPLOAD_MB,
+# so raise the ingress body-size limit accordingly (ingress-nginx shown).
+# Put SSO in front of this (oauth2-proxy, Azure Application Gateway + Entra,
+# AWS ALB + Cognito/OIDC, GCP IAP) — the app has no user login of its own.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: coverageiq
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "60m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  rules:
+    - host: coverageiq.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: coverageiq
+                port:
+                  name: http

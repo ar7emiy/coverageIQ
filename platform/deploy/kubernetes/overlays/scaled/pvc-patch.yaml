@@ -1,0 +1,9 @@
+# Shared volume for API + workers. Pick an RWX-capable class:
+#   AKS: azurefile-csi   EKS: efs-sc (EFS CSI)   GKE: standard-rwx (Filestore)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: coverageiq-data
+spec:
+  accessModes: ["ReadWriteMany"]
+  # storageClassName: azurefile-csi

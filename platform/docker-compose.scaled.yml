@@ -1,0 +1,48 @@
+# Scaled topology: separate API and worker containers sharing work through
+# Redis (BullMQ) and documents through a shared volume — the same shape as
+# Azure Container Apps + Azure Cache for Redis + Azure Files, ECS + ElastiCache
+# + EFS, or GKE + Memorystore + Filestore.
+#   docker compose -f docker-compose.scaled.yml up --build --scale worker=2
+name: coverageiq-scaled
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: platform/Dockerfile
+    image: coverageiq:latest
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLE: api
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - coverageiq-data:/data
+    depends_on: [redis]
+    restart: unless-stopped
+
+  worker:
+    image: coverageiq:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ROLE: worker
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - coverageiq-data:/data
+    depends_on: [redis, api]
+    restart: unless-stopped
+
+volumes:
+  coverageiq-data:
+  redis-data:

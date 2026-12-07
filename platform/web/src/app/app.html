@@ -1,0 +1,100 @@
+<div id="splashScreen" [class.hidden]="splashHidden()">
+  <div id="splashCubeStage"><canvas id="splashCanvas" #splashCanvas></canvas></div>
+  <div id="splashWordmark" [class.fading]="entering()">coverage<span>IQ</span></div>
+  <button id="enterBtn" [class.fading]="entering()" (click)="enter()">Enter CoverageIQ</button>
+</div>
+
+<div class="app-shell" id="appShell" [class.ready]="ready()">
+  <main class="workspace-main">
+    <header class="top-navbar">
+      <div class="nav-left">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24">
+              <polygon points="12,2 20,6.5 12,11 4,6.5" fill="#a4c8e1" stroke="#d4af37" stroke-width="0.6" />
+              <polygon points="4,6.5 12,11 12,20 4,15.5" fill="#00263e" stroke="#d4af37" stroke-width="0.6" />
+              <polygon points="20,6.5 12,11 12,20 20,15.5" fill="#001a2b" stroke="#d4af37" stroke-width="0.6" />
+            </svg>
+          </div>
+          <h1>CoverageIQ</h1>
+        </div>
+        <div class="doc-dropdown">
+          <button class="doc-capsule" [class.open]="menuOpen()" [disabled]="!store.submissions().length" (click)="toggleMenu()">
+            @if (store.current(); as cur) {
+              <span class="doc-prefix-badge">{{ cur.prefix }}</span>
+              <span class="fname">{{ cur.filename }}</span>
+            } @else {
+              <span class="fname">{{ store.submissions().length ? 'Select a submission…' : 'No files yet' }}</span>
+            }
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <div class="doc-menu" [class.show]="menuOpen()">
+            <div class="doc-menu-label">Submissions</div>
+            @for (s of store.submissions(); track s.prefix) {
+              <div class="doc-item" [class.active]="s.prefix === store.selectedPrefix()" (click)="selectFile(s.prefix)">
+                <div class="doc-item-row">
+                  <span class="doc-prefix-badge">{{ s.prefix }}</span>
+                  <span class="doc-item-name">{{ s.filename }}</span>
+                </div>
+                @if (tagFor(s); as tag) { <div class="doc-item-tag" [class]="'doc-item-tag ' + tag.cls">{{ tag.text }}</div> }
+              </div>
+            } @empty {
+              <div class="doc-empty-note">No submissions yet — upload a PDF.</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <button class="btn-apple" type="button" (click)="chooseFile()" title="Upload a policy PDF for analysis">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></svg>
+          Upload PDF
+        </button>
+        <input #fileInput type="file" accept="application/pdf,.pdf" hidden (change)="onFileChosen($event)" />
+        <button class="btn-apple" type="button" (click)="store.resetDeck()">Reset Deck</button>
+        <button class="btn-apple" type="button" [class.active]="store.pdfOpen()" (click)="togglePdf()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>
+          Policy PDF
+        </button>
+      </div>
+    </header>
+
+    @if (demoMode()) {
+      <div class="ciq-banner demo">
+        <b>Demo mode</b> — no AI model is configured, so results are keyword matches, not an analysis.
+        Configure Azure OpenAI (<code>AZURE_OPENAI_ENDPOINT</code>, <code>AZURE_OPENAI_DEPLOYMENT</code>) to run real reviews.
+      </div>
+    }
+    @if (store.connectionError(); as err) { <div class="ciq-banner error">{{ err }}</div> }
+    @if (uploadState(); as up) {
+      <div class="ciq-banner" [class.error]="!!up.error">
+        @if (up.error) {
+          Upload of <b>{{ up.name }}</b> failed: {{ up.error }}
+          <button class="btn-doc-link" type="button" (click)="uploadState.set(null)">Dismiss</button>
+        } @else {
+          Uploading <b>{{ up.name }}</b>… {{ (up.fraction * 100).toFixed(0) }}%
+          <div class="ciq-progress small"><div class="ciq-progress-fill" [style.width.%]="up.fraction * 100"></div></div>
+        }
+      </div>
+    }
+
+    <ciq-workspace (upload)="chooseFile()" />
+  </main>
+
+  <ciq-pdf-pane />
+
+  <div class="loader-overlay" [class.show]="loaderShow()">
+    <div class="cube-stage"><canvas #loaderCanvas></canvas></div>
+    <div class="loader-caption">Loading <span class="fname">{{ loaderName() }}</span><span class="loader-dot"></span></div>
+  </div>
+
+  @if (dragging()) {
+    <div class="ciq-drop-overlay">
+      <div class="ciq-drop-card">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></svg>
+        <div>Drop the policy PDF to analyze it</div>
+        <small>Max {{ maxUploadMb() }} MB</small>
+      </div>
+    </div>
+  }
+</div>
